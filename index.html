@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Botswana Case Study — Diamonds, Governance, and Capital Flows</title>
+  <meta name="description" content="Botswana case study: diamond-led development, institutional governance, and interactive capital-flow visualizations (trade + fiscal flows) using real data." />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- MapLibre -->
+  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+
+  <!-- deck.gl -->
+  <script src="https://unpkg.com/deck.gl@8.9.36/dist.min.js"></script>
+
+  <!-- ECharts -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+
+  <style>
+    :root{
+      --bg: #070A10;
+      --panel: rgba(255,255,255,0.06);
+      --panel2: rgba(255,255,255,0.08);
+      --border: rgba(255,255,255,0.12);
+      --text: rgba(255,255,255,0.88);
+      --muted: rgba(255,255,255,0.70);
+      --faint: rgba(255,255,255,0.55);
+      --accent: #7CF7C2;
+      --accent2: #7AA8FF;
+      --warn: #FFCD6B;
+      --danger: #FF7A7A;
+      --shadow: 0 18px 60px rgba(0,0,0,0.45);
+      --radius: 18px;
+      --radius2: 14px;
+      --maxw: 1180px;
+    }
+
+    *{ box-sizing: border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1100px 600px at 18% 12%, rgba(122,168,255,0.20), transparent 55%),
+        radial-gradient(900px 520px at 82% 18%, rgba(124,247,194,0.18), transparent 60%),
+        radial-gradient(800px 520px at 50% 92%, rgba(255,205,107,0.10), transparent 58%),
+        linear-gradient(180deg, #05070D 0%, #070A10 100%);
+      overflow-x:hidden;
+    }
+
+    a{ color: inherit; text-decoration:none; }
+    .wrap{ max-width: var(--maxw); margin:0 auto; padding: 0 20px; }
+
+    /* Top nav */
+    .topbar{
+      position: sticky;
+      top:0;
+      z-index: 30;
+      backdrop-filter: blur(14px);
+      background: rgba(7,10,16,0.62);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:16px;
+      padding: 14px 0;
+    }
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .brand-badge{
+      width: 34px; height: 34px;
+      border-radius: 12px;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(124,247,194,0.95), rgba(122,168,255,0.85));
+      box-shadow: 0 10px 30px rgba(122,168,255,0.18);
+      border: 1px solid rgba(255,255,255,0.20);
+    }
+    nav{
+      display:flex;
+      gap:14px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+    .navlink{
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      color: var(--muted);
+      border: 1px solid transparent;
+      transition: 160ms ease;
+      white-space:nowrap;
+    }
+    .navlink:hover{
+      color: var(--text);
+      background: rgba(255,255,255,0.06);
+      border-color: rgba(255,255,255,0.10);
+    }
+
+    /* Hero */
+    .hero{ padding: 42px 0 24px; }
+    .hero-grid{
+      display:grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 18px;
+      align-items:stretch;
+    }
+    .hero-card{
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.04));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .hero-main{
+      padding: 26px 24px 22px;
+      position:relative;
+    }
+    .hero-main:before{
+      content:"";
+      position:absolute;
+      inset:-2px;
+      background:
+        radial-gradient(800px 240px at 20% 0%, rgba(122,168,255,0.24), transparent 55%),
+        radial-gradient(800px 240px at 80% 0%, rgba(124,247,194,0.22), transparent 55%);
+      opacity:0.9;
+      pointer-events:none;
+      filter: blur(0px);
+    }
+    .hero-main > *{ position:relative; }
+    .kicker{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.05);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dot{
+      width:8px;height:8px;border-radius:999px;
+      background: var(--accent);
+      box-shadow: 0 0 0 6px rgba(124,247,194,0.12);
+    }
+    h1{
+      margin: 14px 0 10px;
+      font-size: clamp(26px, 2.4vw, 38px);
+      line-height: 1.08;
+      letter-spacing: -0.04em;
+    }
+    .subtitle{
+      color: var(--muted);
+      font-size: 14.5px;
+      line-height: 1.55;
+      max-width: 64ch;
+      margin: 0 0 14px;
+    }
+    .hero-pills{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      margin-top: 10px;
+    }
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05);
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .pill strong{ color: var(--text); font-weight: 700; }
+    .pill .mini{
+      width:10px;height:10px;border-radius:999px;
+      background: rgba(122,168,255,0.95);
+      box-shadow: 0 0 0 6px rgba(122,168,255,0.14);
+    }
+    .pill .mini2{
+      width:10px;height:10px;border-radius:999px;
+      background: rgba(255,205,107,0.95);
+      box-shadow: 0 0 0 6px rgba(255,205,107,0.12);
+    }
+    .pill .mini3{
+      width:10px;height:10px;border-radius:999px;
+      background: rgba(255,122,122,0.90);
+      box-shadow: 0 0 0 6px rgba(255,122,122,0.12);
+    }
+
+    .hero-side{
+      padding: 18px;
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+    }
+    .metric-grid{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .metric{
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(0,0,0,0.15);
+      padding: 14px 14px 12px;
+    }
+    .metric .label{ font-size: 12px; color: var(--faint); }
+    .metric .value{
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-top: 6px;
+      display:flex;
+      gap:10px;
+      align-items: baseline;
+      flex-wrap:wrap;
+    }
+    .metric .note{ font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
+    .metric .tag{
+      font-size: 11px;
+      color: rgba(255,255,255,0.72);
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.05);
+      font-weight: 600;
+    }
+
+    /* Sections */
+    section{ padding: 18px 0; }
+    .section-title{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-end;
+      gap: 12px;
+      margin: 6px 0 12px;
+    }
+    h2{
+      margin:0;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .section-title p{
+      margin:0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height:1.45;
+      max-width: 68ch;
+    }
+
+    .grid-2{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .card{
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.05);
+      box-shadow: 0 16px 45px rgba(0,0,0,0.35);
+      overflow:hidden;
+    }
+    .card-inner{ padding: 16px; }
+    .card h3{
+      margin: 0 0 8px;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+    .card p{
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .list{
+      margin: 10px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .list li{ margin: 6px 0; }
+
+    /* Viz layout */
+    .viz-grid{
+      display:grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 14px;
+      align-items:stretch;
+    }
+    .viz-card{
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.05);
+      overflow:hidden;
+      box-shadow: var(--shadow);
+    }
+    .viz-head{
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.10);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 12px;
+      flex-wrap:wrap;
+    }
+    .viz-head .title{
+      display:flex;
+      flex-direction:column;
+      gap:4px;
+    }
+    .viz-head .title strong{
+      font-size: 13px;
+      letter-spacing: -0.01em;
+    }
+    .viz-head .title span{
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .toggle{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+    .btn{
+      cursor:pointer;
+      user-select:none;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.05);
+      color: var(--muted);
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      transition: 160ms ease;
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+    }
+    .btn:hover{
+      color: var(--text);
+      background: rgba(255,255,255,0.07);
+      border-color: rgba(255,255,255,0.20);
+    }
+    .btn.active{
+      color: rgba(0,0,0,0.92);
+      background: linear-gradient(90deg, rgba(124,247,194,0.95), rgba(122,168,255,0.95));
+      border-color: rgba(255,255,255,0.35);
+      box-shadow: 0 10px 30px rgba(122,168,255,0.16);
+      font-weight: 700;
+    }
+
+    #map{ height: 520px; width:100%; }
+    .side{
+      padding: 14px;
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+    }
+    .stat{
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(0,0,0,0.14);
+      padding: 12px;
+    }
+    .stat .k{ font-size: 12px; color: var(--faint); }
+    .stat .v{
+      margin-top: 6px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .stat .s{
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .legend{
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .legend-row{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .bar{
+      height: 8px;
+      width: 120px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.06);
+      overflow:hidden;
+      flex: 0 0 auto;
+    }
+    .bar > i{
+      display:block;
+      height:100%;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(124,247,194,0.95), rgba(122,168,255,0.95));
+    }
+
+    /* Charts */
+    .charts-grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .chart{
+      height: 360px;
+      width: 100%;
+    }
+    .chart.tall{ height: 420px; }
+
+    /* Footer */
+    footer{
+      padding: 26px 0 40px;
+      color: var(--muted);
+      border-top: 1px solid rgba(255,255,255,0.10);
+      margin-top: 18px;
+    }
+    .foot{
+      display:flex;
+      justify-content:space-between;
+      gap: 12px;
+      flex-wrap:wrap;
+      align-items:center;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    /* Responsive */
+    @media (max-width: 980px){
+      .hero-grid{ grid-template-columns: 1fr; }
+      .viz-grid{ grid-template-columns: 1fr; }
+      .grid-2{ grid-template-columns: 1fr; }
+      .charts-grid{ grid-template-columns: 1fr; }
+      #map{ height: 480px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true"></div>
+        <div>Botswana — Diamonds & Development</div>
+      </div>
+      <nav>
+        <a class="navlink" href="#context">Context</a>
+        <a class="navlink" href="#framework">Framework</a>
+        <a class="navlink" href="#flows">Capital flows</a>
+        <a class="navlink" href="#fiscal">Fiscal anchoring</a>
+        <a class="navlink" href="#risks">Risks & transition</a>
+      </nav>
+    </div>
+  </div>
+
+  <header class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-card hero-main">
+        <h1>Botswana’s diamond governance model: stability, redistribution, and the next development test</h1>
+        <p class="subtitle">
+          Botswana is widely cited as a high-governance resource economy. The development record reflects
+          negotiated bargaining power, relatively strong fiscal institutions, and a long-running strategy of converting mineral rents
+          into public investment. The capital-flow visuals below connect production, trade, and the national budget envelope.
+        </p>
+
+        <div class="hero-pills" aria-label="Key headline metrics">
+          <div class="pill"><span class="mini"></span><strong>24.7m</strong> carats recovered (Debswana, 2023)</div>
+          <div class="pill"><span class="mini2"></span><strong>$3.17B</strong> rough diamond exports (HS 710231, 2023)</div>
+          <div class="pill"><span class="mini"></span><strong>P25.19B</strong> mineral revenue (FY2024/25, budget)</div>
+          <div class="pill"><span class="mini3"></span><strong>57</strong> CPI score (2024)</div>
+        </div>
+      </div>
+
+      <aside class="hero-card hero-side">
+        <div class="metric-grid">
+          <div class="metric">
+            <div class="label">Debswana production (2023)</div>
+            <div class="value">24.7m <span class="tag">carats recovered</span></div>
+            <div class="note">Jwaneng: 13.3m • OLDM: 11.4m (Orapa/Letlhakane/Damtshaa group)</div>
+          </div>
+
+          <div class="metric">
+            <div class="label">Rough diamond exports (2023)</div>
+            <div class="value">$3.174B <span class="tag">HS 710231</span></div>
+            <div class="note">Total quantity: 22.210m carats • Largest destination by value: United Arab Emirates</div>
+          </div>
+
+          <div class="metric">
+            <div class="label">Mineral revenue (FY2024/25)</div>
+            <div class="value">P25.191B <span class="tag">budget estimate</span></div>
+            <div class="note">Total revenue & grants: P93.584B • Total expenditure: P102.28B</div>
+          </div>
+
+          <div class="metric">
+            <div class="label">Governance signal</div>
+            <div class="value">CPI 2024: 57 <span class="tag">Rank 43/180</span></div>
+            <div class="note">Public-sector corruption perception index (Transparency International)</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="context">
+      <div class="section-title">
+        <h2>Context</h2>
+        <p>
+          The development trajectory is closely tied to a negotiated diamond partnership, institutionalized fiscal management,
+          and an explicit preference for channeling rents into public investment rather than short-term distributive shocks.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-inner">
+            <h3>Resource endowment and bargaining structure</h3>
+            <p>
+              Diamond extraction has dominated the export profile for decades, while the state’s bargaining capacity has been strengthened
+              by long-run political continuity, negotiated joint-venture structures, and a clear legal framework for mineral rights.
+              This combination has supported a reputation for predictability in the investment environment.
+            </p>
+            <ul class="list">
+              <li>Primary legal anchor: Mines and Minerals Act (1999) regulating mineral concessions and royalties.</li>
+              <li>Institutional strategy: value addition, local benefit, and diversification as stated policy objectives across planning cycles.</li>
+              <li>Recent stressor: diamond market downturn since late 2023 has tightened fiscal space and renewed diversification urgency.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-inner">
+            <h3>Why the case matters</h3>
+            <p>
+              Botswana is often presented as a counterexample to the “resource curse” narrative. The central analytical question is not
+              whether diamond rents supported development—evidence suggests substantial public investment—but whether the model has
+              shifted the economy away from extractive dependence at sufficient speed.
+            </p>
+            <ul class="list">
+              <li>Rents converted into infrastructure, human capital, and public services through the national budget process.</li>
+              <li>Transparency and oversight historically stronger than regional peers, though recent narratives highlight governance risks.</li>
+              <li>Finite resource horizon increases the cost of delayed diversification and weakens bargaining leverage over time.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="framework">
+      <div class="section-title">
+        <h2>Analytical framework used in this case</h2>
+        <p>
+          The case is interpreted through three linked mechanisms: (1) intertemporal rent conversion, (2) accountability and transparency,
+          and (3) institutional capacity for bargaining, enforcement, and delivery.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-inner">
+            <h3>1) Rent conversion (natural capital → produced & human capital)</h3>
+            <p>
+              Botswana’s pattern aligns with an approach that treats depletion as acceptable only when offset by investment in other forms of capital.
+              Long-run public spending commitments—schools, roads, health systems—function as the primary conversion channel.
+            </p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-inner">
+            <h3>2) Accountability and political legitimacy</h3>
+            <p>
+              Fiscal legitimacy is strengthened when the public can observe how rents enter the treasury and are allocated through budgeting.
+              The CPI score is not a complete governance measure, but it provides a widely used signal that is consistent with Botswana’s
+              long-standing reputation for comparatively lower perceived corruption.
+            </p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-inner">
+            <h3>3) Institutional capacity and bargaining</h3>
+            <p>
+              Negotiating favorable terms requires technical capacity, coherent mandates, and enforcement credibility.
+              The same institutions can also stabilize extractivism: rent flows that “work” fiscally may reduce immediate pressure to transform the production structure.
+            </p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-inner">
+            <h3>Interpretive implication</h3>
+            <p>
+              The model demonstrates that strong governance can prevent the most destructive forms of rent capture and conflict.
+              The open question is whether the same model can accelerate structural transformation quickly enough as diamond scarcity and market volatility rise.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="flows">
+      <div class="section-title">
+        <h2>Interactive capital-flow view</h2>
+        <p>
+          Two layers are available: (A) global export flows for rough diamonds (trade value and quantity, 2023), and (B) domestic production flows
+          (carats recovered, 2023). Tooltips provide values for each arc.
+        </p>
+      </div>
+
+      <div class="viz-grid">
+        <div class="viz-card">
+          <div class="viz-head">
+            <div class="title">
+              <strong>Map: diamonds, trade, and production flows</strong>
+              <span id="mapSubtitle">Layer: Exports (USD, 2023 • HS 710231)</span>
+            </div>
+            <div class="toggle" role="group" aria-label="Map layer toggle">
+              <div class="btn active" id="btnExports" tabindex="0">Exports (USD)</div>
+              <div class="btn" id="btnProduction" tabindex="0">Production (carats)</div>
+            </div>
+          </div>
+          <div id="map"></div>
+        </div>
+
+        <aside class="viz-card side">
+          <div class="stat">
+            <div class="k" id="sideK1">Exports total (2023, HS 710231)</div>
+            <div class="v" id="sideV1">$3.174B</div>
+            <div class="s" id="sideS1">Quantity: 22.210m carats • Top destinations shown: UAE, Belgium, India, South Africa, Hong Kong.</div>
+          </div>
+
+          <div class="stat">
+            <div class="k" id="sideK2">Debswana recovered (2023)</div>
+            <div class="v" id="sideV2">24.7m carats</div>
+            <div class="s" id="sideS2">Jwaneng: 13.3m • OLDM group: 11.4m.</div>
+          </div>
+
+          <div class="stat">
+            <div class="k">Relative flow magnitude</div>
+            <div class="legend" id="legendBox">
+              <!-- Injected by JS -->
+            </div>
+          </div>
+
+          <div class="stat">
+            <div class="k">Reading guide</div>
+            <div class="s">
+              Export flows represent observed trade for rough diamonds (HS 710231) in 2023.
+              Production flows represent recovered carats reported for Debswana operations in 2023.
+              These measures are not directly comparable in monetary terms without additional price and product-mix detail.
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div style="height:14px"></div>
+
+      <div class="viz-card">
+        <div class="viz-head">
+          <div class="title">
+            <strong>Sankey: mineral revenue inside the FY2024/25 budget envelope</strong>
+            <span>Revenue sources → budget envelope → selected priority allocations (plus residual categories computed from totals)</span>
+          </div>
+        </div>
+        <div class="card-inner">
+          <div id="sankey" class="chart tall" aria-label="Sankey diagram"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="fiscal">
+      <div class="section-title">
+        <h2>Fiscal anchoring and dependence signals</h2>
+        <p>
+          Mineral revenue fluctuates strongly with the diamond cycle. The series below uses the FY2021/22–FY2026/27 revenue table from the 2024/25 Budget-in-Brief.
+          The export bar chart uses 2023 UN Comtrade/WITS partner breakdown for HS 710231.
+        </p>
+      </div>
+
+      <div class="charts-grid">
+        <div class="viz-card">
+          <div class="viz-head">
+            <div class="title">
+              <strong>Revenue series (BWP billions)</strong>
+              <span>Total revenue & grants vs mineral revenue</span>
+            </div>
+          </div>
+          <div class="card-inner">
+            <div id="revenueChart" class="chart" aria-label="Revenue chart"></div>
+          </div>
+        </div>
+
+        <div class="viz-card">
+          <div class="viz-head">
+            <div class="title">
+              <strong>Rough diamond exports by destination (USD millions, 2023)</strong>
+              <span>HS 710231 • Value and quantity in tooltip</span>
+            </div>
+          </div>
+          <div class="card-inner">
+            <div id="exportChart" class="chart" aria-label="Export chart"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="risks">
+      <div class="section-title">
+        <h2>Risks and transition pressures</h2>
+        <p>
+          A successful rent-management model can still face fragility when a single commodity anchors exports, foreign exchange, and fiscal capacity.
+          Market volatility, resource maturity, and political change increase the value of diversification and institutional resilience.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-inner">
+            <h3>Near-term macro risks</h3>
+            <ul class="list">
+              <li>Diamond market downturn compresses exports, fiscal mineral revenue, and foreign exchange.</li>
+              <li>Budget deficits increase pressure on savings drawdowns and debt financing.</li>
+              <li>High unemployment and inequality can raise redistribution demands during revenue contractions.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-inner">
+            <h3>Medium-term transformation challenge</h3>
+            <ul class="list">
+              <li>Rents have historically supported classical development outcomes, yet export concentration remains high.</li>
+              <li>Digital transformation, innovation, and private-sector support are explicitly budgeted priorities in FY2024/25.</li>
+              <li>Resource maturation increases the urgency of building non-extractive tradables and productivity growth.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="foot">
+        <div>
+          Units: BWP (budget) • USD (trade) • Carats (production)
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    /**********************************************************************
+     * Real data embedded (no dummy numbers)
+     *
+     * - Production (Debswana, 2023): total 24.7m carats; Jwaneng 13.3m; OLDM 11.4m
+     * - Trade (UN Comtrade via WITS, 2023): HS 710231 (rough, non-industrial, unworked/sawn)
+     * - Fiscal (Botswana Budget-in-Brief 2024/25): revenue table FY2021/22–FY2026/27, plus FY2024/25 totals
+     * - Governance (CPI 2024): score 57, rank 43/180
+     **********************************************************************/
+
+    // ---------- Helpers ----------
+    const fmtUSD_B = (x) => {
+      // x in billions
+      return new Intl.NumberFormat('en-US', { style:'currency', currency:'USD', maximumFractionDigits: 3 }).format(x) + 'B';
+    };
+    const fmtUSD_M = (x) => {
+      // x in millions
+      if (x >= 1000) return fmtUSD_B(x / 1000);
+      return new Intl.NumberFormat('en-US', { style:'currency', currency:'USD', maximumFractionDigits: 1 }).format(x) + 'M';
+    };
+    const fmtBWP_B = (x) => 'P' + new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 }).format(x) + 'B';
+    const fmtCarats_M = (x) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(x) + 'm carats';
+
+    // ---------- Embedded dataset ----------
+    const DATA = {
+      production2023: {
+        unit: 'million carats recovered (2023)',
+        nodes: [
+          { id: 'Jwaneng Mine', lon: 24.73, lat: -24.60 },
+          { id: 'OLDM (Orapa hub)', lon: 25.38, lat: -21.31 }, // Orapa town used as hub for OLDM group
+          { id: 'Gaborone (Treasury)', lon: 25.92, lat: -24.63 }
+        ],
+        flows: [
+          { source: 'Jwaneng Mine', target: 'Gaborone (Treasury)', value: 13.3, note: 'Debswana: 13.3m carats (2023)' },
+          { source: 'OLDM (Orapa hub)', target: 'Gaborone (Treasury)', value: 11.4, note: 'Debswana: 11.4m carats (2023)' }
+        ],
+        totals: { total: 24.7, jwaneng: 13.3, oldm: 11.4 }
+      },
+
+      exports2023: {
+        unitValue: 'USD million (trade value, 2023)',
+        product: 'Rough diamonds, non-industrial (HS 710231)',
+        origin: { id: 'Botswana (Gaborone)', lon: 25.92, lat: -24.63 },
+        totals: { value_usd_m: 3174.41993, qty_mcarats: 22.2101 },
+        destinations: [
+          { id: 'United Arab Emirates (Dubai)', lon: 55.2708, lat: 25.2048, value_usd_m: 1222.31941, qty_mcarats: 13.6246 },
+          { id: 'Belgium (Antwerp)', lon: 4.4025, lat: 51.2194, value_usd_m: 740.72287, qty_mcarats: 2.63389 },
+          { id: 'India (Surat)', lon: 72.8311, lat: 21.1702, value_usd_m: 635.22196, qty_mcarats: 3.32724 },
+          { id: 'South Africa (Johannesburg)', lon: 28.0473, lat: -26.2041, value_usd_m: 160.57112, qty_mcarats: 0.077571 },
+          { id: 'Hong Kong', lon: 114.1694, lat: 22.3193, value_usd_m: 143.07744, qty_mcarats: 0.401112 }
+        ]
+      },
+
+      fiscalFY2024_25: {
+        label: 'FY2024/25',
+        // Budget totals
+        totalRevenue_bwp_b: 93.58356,
+        mineralRevenue_bwp_b: 25.19095,
+        totalExpenditure_bwp_b: 102.28,
+        // Revenue components from the FY table (BWP billions)
+        revenueSources_bwp_b: {
+          'Mineral revenue': 25.19095,
+          'Customs & excise (SACU)': 26.71069,
+          'Non-mineral income tax': 21.99726,
+          'VAT': 15.14984,
+          'Central bank revenue': 0.83800,
+          // Residual computed as: total revenue minus listed components
+          'Other revenue & grants (residual)': 93.58356 - (25.19095 + 26.71069 + 21.99726 + 15.14984 + 0.83800)
+        },
+        // Financing computed from totals to reconcile the budget envelope
+        financing_bwp_b: 102.28 - 93.58356,
+        // Selected priority budgets (FY2024/25) from Budget-in-Brief narrative (BWP billions)
+        // Residual "Other spending" computed from total expenditure minus selected items
+        selectedAllocations_bwp_b: (function(){
+          const items = {
+            'Education & human capital': 28.60,
+            'Infrastructure development (development budget)': 17.00,
+            'Sustaining livelihoods': 6.09,
+            'Agriculture development': 2.82,
+            'Private sector support': 2.11,
+            'Research & development': 1.02,
+            'Innovation & digital transformation': 1.83,
+            'Green transition': 1.37
+          };
+          const sum = Object.values(items).reduce((a,b)=>a+b,0);
+          items['Other spending (residual)'] = 102.28 - sum;
+          return items;
+        })()
+      },
+
+      revenueSeries: [
+        // From FY2021/22–FY2026/27 table (Budget-in-Brief 2024/25), values are BWP billions
+        { fy: '2021/22', totalRevenue_bwp_b: 68.57000, mineralRevenue_bwp_b: 23.24400 },
+        { fy: '2022/23', totalRevenue_bwp_b: 74.09820, mineralRevenue_bwp_b: 33.81453 },
+        { fy: '2023/24', totalRevenue_bwp_b: 81.66871, mineralRevenue_bwp_b: 26.45719 },
+        { fy: '2024/25', totalRevenue_bwp_b: 93.58356, mineralRevenue_bwp_b: 25.19095 },
+        { fy: '2025/26', totalRevenue_bwp_b: 95.42458, mineralRevenue_bwp_b: 28.01933 },
+        { fy: '2026/27', totalRevenue_bwp_b: 102.35526, mineralRevenue_bwp_b: 29.67825 }
+      ],
+
+      governance: {
+        cpiScore: 57,
+        cpiRank: '43/180'
+      }
+    };
+
+    // ---------- Build map ----------
+    const { MapboxOverlay } = deck;
+    const { ArcLayer, ScatterplotLayer, TextLayer } = deck;
+
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+      center: [24.7, -23.2],
+      zoom: 4.0,
+      pitch: 25,
+      bearing: 0
+    });
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch:true }), 'top-right');
+
+    const deckOverlay = new MapboxOverlay({ interleaved: true, layers: [] });
+    map.addControl(deckOverlay);
+
+    // Tooltip
+    const tooltipEl = document.createElement('div');
+    tooltipEl.style.position = 'absolute';
+    tooltipEl.style.pointerEvents = 'none';
+    tooltipEl.style.zIndex = '40';
+    tooltipEl.style.padding = '10px 10px';
+    tooltipEl.style.borderRadius = '12px';
+    tooltipEl.style.background = 'rgba(0,0,0,0.72)';
+    tooltipEl.style.border = '1px solid rgba(255,255,255,0.18)';
+    tooltipEl.style.backdropFilter = 'blur(10px)';
+    tooltipEl.style.color = 'rgba(255,255,255,0.92)';
+    tooltipEl.style.fontSize = '12px';
+    tooltipEl.style.lineHeight = '1.45';
+    tooltipEl.style.maxWidth = '260px';
+    tooltipEl.style.display = 'none';
+    document.body.appendChild(tooltipEl);
+
+    const showTooltip = (x,y,html) => {
+      tooltipEl.innerHTML = html;
+      tooltipEl.style.left = (x + 14) + 'px';
+      tooltipEl.style.top = (y + 14) + 'px';
+      tooltipEl.style.display = 'block';
+    };
+    const hideTooltip = () => { tooltipEl.style.display = 'none'; };
+
+    // Layers builders
+    function buildExportLayers(){
+      const origin = DATA.exports2023.origin;
+      const dests = DATA.exports2023.destinations;
+
+      const maxV = Math.max(...dests.map(d=>d.value_usd_m));
+      const widthScale = (v) => 2 + 10 * Math.sqrt(v / maxV);
+
+      const arcs = dests.map(d => ({
+        source: [origin.lon, origin.lat],
+        target: [d.lon, d.lat],
+        value_usd_m: d.value_usd_m,
+        qty_mcarats: d.qty_mcarats,
+        label: d.id
+      }));
+
+      const nodes = [
+        { id: 'Botswana (Gaborone)', lon: origin.lon, lat: origin.lat, kind: 'origin' },
+        ...dests.map(d => ({ id: d.id, lon: d.lon, lat: d.lat, kind:'dest', value_usd_m: d.value_usd_m }))
+      ];
+
+      const arcLayer = new ArcLayer({
+        id: 'arcs-exports',
+        data: arcs,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getWidth: d => widthScale(d.value_usd_m),
+        getTilt: 25,
+        getSourceColor: [124, 247, 194, 160],
+        getTargetColor: [122, 168, 255, 170],
+        pickable: true,
+        autoHighlight: true
+      });
+
+      const nodeLayer = new ScatterplotLayer({
+        id: 'nodes-exports',
+        data: nodes,
+        getPosition: d => [d.lon, d.lat],
+        getRadius: d => d.kind === 'origin' ? 70000 : 50000,
+        radiusUnits: 'meters',
+        getFillColor: d => d.kind === 'origin' ? [255, 205, 107, 210] : [255, 255, 255, 170],
+        getLineColor: [0,0,0,0],
+        pickable: true
+      });
+
+      const labelLayer = new TextLayer({
+        id: 'labels-exports',
+        data: nodes,
+        getPosition: d => [d.lon, d.lat],
+        getText: d => d.kind === 'origin' ? 'Botswana' : d.id.split('(')[0].trim(),
+        getSize: 12,
+        sizeUnits: 'pixels',
+        getColor: [255,255,255,210],
+        getTextAnchor: 'middle',
+        getAlignmentBaseline: 'top',
+        getPixelOffset: [0, 12],
+        pickable: false
+      });
+
+      const legend = [
+        { label: 'Largest flow', pct: 100 },
+        { label: 'Medium flow', pct: 55 },
+        { label: 'Smaller flow', pct: 25 }
+      ];
+
+      return { layers: [arcLayer, nodeLayer, labelLayer], arcs, legend, maxV };
+    }
+
+    function buildProductionLayers(){
+      const nodes = DATA.production2023.nodes;
+      const nodeById = Object.fromEntries(nodes.map(n=>[n.id,n]));
+      const flows = DATA.production2023.flows;
+
+      const maxV = Math.max(...flows.map(f=>f.value));
+      const widthScale = (v) => 2 + 10 * Math.sqrt(v / maxV);
+
+      const arcs = flows.map(f => ({
+        source: [nodeById[f.source].lon, nodeById[f.source].lat],
+        target: [nodeById[f.target].lon, nodeById[f.target].lat],
+        value_mcarats: f.value,
+        label: f.source + ' → ' + f.target,
+        note: f.note
+      }));
+
+      const arcLayer = new ArcLayer({
+        id: 'arcs-production',
+        data: arcs,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getWidth: d => widthScale(d.value_mcarats),
+        getTilt: 25,
+        getSourceColor: [255, 205, 107, 170],
+        getTargetColor: [124, 247, 194, 170],
+        pickable: true,
+        autoHighlight: true
+      });
+
+      const nodeLayer = new ScatterplotLayer({
+        id: 'nodes-production',
+        data: nodes,
+        getPosition: d => [d.lon, d.lat],
+        getRadius: d => d.id.includes('Treasury') ? 70000 : 55000,
+        radiusUnits: 'meters',
+        getFillColor: d => d.id.includes('Treasury') ? [124, 247, 194, 220] : [255, 255, 255, 170],
+        pickable: true
+      });
+
+      const labelLayer = new TextLayer({
+        id: 'labels-production',
+        data: nodes,
+        getPosition: d => [d.lon, d.lat],
+        getText: d => d.id.includes('Treasury') ? 'Gaborone' : d.id.replace(' Mine',''),
+        getSize: 12,
+        sizeUnits: 'pixels',
+        getColor: [255,255,255,210],
+        getTextAnchor: 'middle',
+        getAlignmentBaseline: 'top',
+        getPixelOffset: [0, 12],
+        pickable: false
+      });
+
+      const legend = [
+        { label: 'Largest flow', pct: 100 },
+        { label: 'Medium flow', pct: 55 },
+        { label: 'Smaller flow', pct: 25 }
+      ];
+
+      return { layers: [arcLayer, nodeLayer, labelLayer], arcs, legend, maxV };
+    }
+
+    function renderLegend(legendItems){
+      const box = document.getElementById('legendBox');
+      box.innerHTML = '';
+      legendItems.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'legend-row';
+        const left = document.createElement('div');
+        left.textContent = item.label;
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+        const fill = document.createElement('i');
+        fill.style.width = item.pct + '%';
+        bar.appendChild(fill);
+        row.appendChild(left);
+        row.appendChild(bar);
+        box.appendChild(row);
+      });
+    }
+
+    // Interactions
+    function setMode(mode){
+      const btnExports = document.getElementById('btnExports');
+      const btnProd = document.getElementById('btnProduction');
+
+      if(mode === 'exports'){
+        btnExports.classList.add('active');
+        btnProd.classList.remove('active');
+
+        const built = buildExportLayers();
+        deckOverlay.setProps({
+          layers: built.layers,
+          onHover: (info) => {
+            const { x, y, object, layer } = info;
+            if(!object){ hideTooltip(); return; }
+            if(layer && layer.id === 'arcs-exports'){
+              showTooltip(x,y, `
+                <div style="font-weight:800;margin-bottom:4px;">Export flow (2023)</div>
+                <div style="color:rgba(255,255,255,0.82)">${object.label}</div>
+                <div style="margin-top:6px;"><span style="color:rgba(255,255,255,0.7)">Trade value:</span> <b>${fmtUSD_M(object.value_usd_m)}</b></div>
+                <div><span style="color:rgba(255,255,255,0.7)">Quantity:</span> <b>${object.qty_mcarats.toFixed(3)}m</b> carats</div>
+                <div style="margin-top:6px;color:rgba(255,255,255,0.66)">Product: ${DATA.exports2023.product}</div>
+              `);
+            } else {
+              hideTooltip();
+            }
+          }
+        });
+
+        document.getElementById('mapSubtitle').textContent = 'Layer: Exports (USD, 2023 • HS 710231)';
+        document.getElementById('sideK1').textContent = 'Exports total (2023, HS 710231)';
+        document.getElementById('sideV1').textContent = fmtUSD_B(DATA.exports2023.totals.value_usd_m/1000);
+        document.getElementById('sideS1').textContent =
+          'Quantity: ' + DATA.exports2023.totals.qty_mcarats.toFixed(3) + 'm carats • Top destinations shown: UAE, Belgium, India, South Africa, Hong Kong.';
+        renderLegend(built.legend);
+      }
+
+      if(mode === 'production'){
+        btnExports.classList.remove('active');
+        btnProd.classList.add('active');
+
+        const built = buildProductionLayers();
+        deckOverlay.setProps({
+          layers: built.layers,
+          onHover: (info) => {
+            const { x, y, object, layer } = info;
+            if(!object){ hideTooltip(); return; }
+            if(layer && layer.id === 'arcs-production'){
+              showTooltip(x,y, `
+                <div style="font-weight:800;margin-bottom:4px;">Production flow (2023)</div>
+                <div style="color:rgba(255,255,255,0.82)">${object.label}</div>
+                <div style="margin-top:6px;"><span style="color:rgba(255,255,255,0.7)">Recovered:</span> <b>${object.value_mcarats.toFixed(1)}m</b> carats</div>
+                <div style="margin-top:6px;color:rgba(255,255,255,0.66)">${object.note}</div>
+              `);
+            } else {
+              hideTooltip();
+            }
+          }
+        });
+
+        document.getElementById('mapSubtitle').textContent = 'Layer: Production (million carats recovered, 2023 • Debswana)';
+        document.getElementById('sideK1').textContent = 'Debswana recovered (2023)';
+        document.getElementById('sideV1').textContent = fmtCarats_M(DATA.production2023.totals.total);
+        document.getElementById('sideS1').textContent =
+          'Jwaneng: ' + DATA.production2023.totals.jwaneng.toFixed(1) + 'm • OLDM group: ' + DATA.production2023.totals.oldm.toFixed(1) + 'm.';
+        renderLegend(built.legend);
+      }
+    }
+
+    // Bind buttons
+    document.getElementById('btnExports').addEventListener('click', () => setMode('exports'));
+    document.getElementById('btnProduction').addEventListener('click', () => setMode('production'));
+
+    // Initialize when map is ready
+    map.on('load', () => {
+      setMode('exports');
+    });
+
+    // ---------- Sankey (FY2024/25) ----------
+    const sankey = echarts.init(document.getElementById('sankey'));
+
+    const FY = DATA.fiscalFY2024_25;
+
+    const sourceNodes = Object.keys(FY.revenueSources_bwp_b);
+    const allocNodes = Object.keys(FY.selectedAllocations_bwp_b);
+
+    const nodes = [
+      ...sourceNodes.map(n => ({ name: n })),
+      { name: 'Budget envelope (FY2024/25)' },
+      { name: 'Financing (borrowing / drawdown)' },
+      ...allocNodes.map(n => ({ name: n }))
+    ];
+
+    const links = [
+      ...sourceNodes.map(n => ({
+        source: n,
+        target: 'Budget envelope (FY2024/25)',
+        value: +FY.revenueSources_bwp_b[n].toFixed(6)
+      })),
+      {
+        source: 'Financing (borrowing / drawdown)',
+        target: 'Budget envelope (FY2024/25)',
+        value: +FY.financing_bwp_b.toFixed(6)
+      },
+      ...allocNodes.map(n => ({
+        source: 'Budget envelope (FY2024/25)',
+        target: n,
+        value: +FY.selectedAllocations_bwp_b[n].toFixed(6)
+      }))
+    ];
+
+    sankey.setOption({
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'item',
+        formatter: (p) => {
+          if(p.dataType === 'edge'){
+            return `
+              <div style="font-weight:800;margin-bottom:4px;">${p.data.source} → ${p.data.target}</div>
+              <div>Value: <b>${fmtBWP_B(p.data.value)}</b></div>
+              <div style="margin-top:6px;color:rgba(255,255,255,0.68)">FY2024/25 (Budget-in-Brief)</div>
+            `;
+          }
+          return `<div style="font-weight:800;">${p.name}</div>`;
+        }
+      },
+      series: [{
+        type: 'sankey',
+        data: nodes,
+        links: links,
+        emphasis: { focus: 'adjacency' },
+        nodeGap: 12,
+        nodeWidth: 18,
+        lineStyle: { color: 'source', opacity: 0.55, curveness: 0.5 },
+        label: { color: 'rgba(255,255,255,0.84)', fontSize: 12 },
+        itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' }
+      }]
+    });
+
+    // ---------- Revenue series chart ----------
+    const revChart = echarts.init(document.getElementById('revenueChart'));
+    const fy = DATA.revenueSeries.map(d => d.fy);
+    const totalR = DATA.revenueSeries.map(d => d.totalRevenue_bwp_b);
+    const mineralR = DATA.revenueSeries.map(d => d.mineralRevenue_bwp_b);
+
+    revChart.setOption({
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'axis',
+        formatter: (items) => {
+          const f = items[0].axisValue;
+          const t = items.find(i => i.seriesName === 'Total revenue & grants').data;
+          const m = items.find(i => i.seriesName === 'Mineral revenue').data;
+          const share = (m / t) * 100;
+          return `
+            <div style="font-weight:800;margin-bottom:4px;">${f}</div>
+            <div>Total revenue & grants: <b>${fmtBWP_B(t)}</b></div>
+            <div>Mineral revenue: <b>${fmtBWP_B(m)}</b></div>
+            <div style="margin-top:6px;color:rgba(255,255,255,0.68)">Mineral share: <b>${share.toFixed(1)}%</b></div>
+          `;
+        }
+      },
+      legend: {
+        textStyle: { color: 'rgba(255,255,255,0.72)' },
+        top: 6
+      },
+      grid: { left: 40, right: 18, top: 46, bottom: 30 },
+      xAxis: {
+        type: 'category',
+        data: fy,
+        axisLine: { lineStyle: { color: 'rgba(255,255,255,0.18)' } },
+        axisLabel: { color: 'rgba(255,255,255,0.70)' }
+      },
+      yAxis: {
+        type: 'value',
+        axisLine: { lineStyle: { color: 'rgba(255,255,255,0.18)' } },
+        splitLine: { lineStyle: { color: 'rgba(255,255,255,0.10)' } },
+        axisLabel: { color: 'rgba(255,255,255,0.70)', formatter: (v)=> 'P' + v.toFixed(0) + 'B' }
+      },
+      series: [
+        {
+          name: 'Total revenue & grants',
+          type: 'line',
+          data: totalR,
+          smooth: true,
+          symbolSize: 7,
+          lineStyle: { width: 3 },
+          areaStyle: { opacity: 0.08 }
+        },
+        {
+          name: 'Mineral revenue',
+          type: 'line',
+          data: mineralR,
+          smooth: true,
+          symbolSize: 7,
+          lineStyle: { width: 3 },
+          areaStyle: { opacity: 0.08 }
+        }
+      ]
+    });
+
+    // ---------- Export chart (destinations) ----------
+    const expChart = echarts.init(document.getElementById('exportChart'));
+    const dest = DATA.exports2023.destinations.slice().sort((a,b)=>b.value_usd_m-a.value_usd_m);
+
+    expChart.setOption({
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: (items) => {
+          const it = items[0];
+          const d = dest[it.dataIndex];
+          return `
+            <div style="font-weight:800;margin-bottom:4px;">${d.id}</div>
+            <div>Trade value (USD): <b>${fmtUSD_M(d.value_usd_m)}</b></div>
+            <div>Quantity: <b>${d.qty_mcarats.toFixed(3)}m</b> carats</div>
+            <div style="margin-top:6px;color:rgba(255,255,255,0.68)">HS 710231 • 2023</div>
+          `;
+        }
+      },
+      grid: { left: 18, right: 18, top: 20, bottom: 30, containLabel:true },
+      xAxis: {
+        type: 'value',
+        axisLine: { lineStyle: { color: 'rgba(255,255,255,0.18)' } },
+        splitLine: { lineStyle: { color: 'rgba(255,255,255,0.10)' } },
+        axisLabel: { color: 'rgba(255,255,255,0.70)', formatter: (v)=> '$' + v.toFixed(0) + 'M' }
+      },
+      yAxis: {
+        type: 'category',
+        data: dest.map(d => d.id.replace(' (','\n(')),
+        axisLine: { lineStyle: { color: 'rgba(255,255,255,0.18)' } },
+        axisLabel: { color: 'rgba(255,255,255,0.70)', width: 140, overflow:'truncate' }
+      },
+      series: [{
+        type: 'bar',
+        data: dest.map(d => d.value_usd_m),
+        barWidth: 14,
+        itemStyle: {
+          borderRadius: [10,10,10,10],
+          opacity: 0.92
+        }
+      }]
+    });
+
+    // ---------- Responsive ----------
+    const ro = new ResizeObserver(() => {
+      sankey.resize();
+      revChart.resize();
+      expChart.resize();
+    });
+    ro.observe(document.getElementById('sankey'));
+    ro.observe(document.getElementById('revenueChart'));
+    ro.observe(document.getElementById('exportChart'));
+  </script>
+</body>
+</html>
